@@ -116,6 +116,7 @@ const heard = ms => ms / 1000 + clockOff - latency; // 지금 귀에 들리는 c
 /* ---------- 플레이 ---------- */
 let run = null, paused = false;
 const LOOSE = [.06, .1, .165], NORMAL = [.045, .08, .13]; // 완벽, 살짝, 인정(초). 1~3번 스테이지만 느슨하게, 나머지는 모두 보통
+const nm = st => st.label || st.id; // 화면에 보이는 번호. long = 메인처럼 구간을 나눠 완곡까지 가는 보너스
 const seq = st => st.bonus ? BONUS : FLOW;
 const sect = bar => { const s = song.sections.filter(s => s[0] <= bar + .01).pop(); return { th: s[1], pw: s[2] }; };
 const barAt = t => (t - song.offset) / (4 * P);
@@ -136,11 +137,11 @@ function skin(th) { const r = document.documentElement.style; r.setProperty('--t
 
 // 왼쪽 위의 안내. 새 곡이 시작될 때만 자켓이 함께 나온다
 function banner(st, opening) {
-  const q = TRACKS[st.track], hint = st.bonus ? '말소리에 맞춰 탭하세요' : st.hint, c = $('#card');
-  const html = (opening ? `<div class="album"><img src="${q.cover}" alt=""><strong>${q.title}</strong></div>` : '') + (st.bonus ? '' : `<em>${st.id}.</em>`) + `<b>${st.name}</b>${hint ? `<span>${hint}</span>` : ''}`;
+  const q = TRACKS[st.track], hint = st.bonus && !st.long ? '말소리에 맞춰 탭하세요' : st.hint, c = $('#card');
+  const html = (opening ? `<div class="album"><img src="${q.cover}" alt=""><strong>${q.title}</strong></div>` : '') + (st.bonus && !st.long ? '' : `<em${st.long ? ' class="s"' : ''}>${nm(st)}.</em>`) + `<b>${st.name}</b>${hint ? `<span>${hint}</span>` : ''}`;
   if (c.dataset.id !== st.id || c.className) { c.innerHTML = html; c.dataset.id = st.id; c.className = ''; }
 }
-const opens = st => !st.bonus && FLOW[FLOW.indexOf(st) - 1]?.track !== st.track;
+const opens = st => (!st.bonus || st.long) && seq(st)[seq(st).indexOf(st) - 1]?.track !== st.track;
 // 탭을 기다리는 화면. 메인 화면 없이, 할 차례인 스테이지가 바로 놓여 있다
 function ready(st = FLOW[nextIdx()] || FLOW[0]) {
   start.token = null; stopRun(); if (ctx?.state === 'suspended') ctx.resume(); paused = false; panel(null);
@@ -155,7 +156,7 @@ async function start(st, cp = 0, demo = false) {
   stopRun();
   const token = start.token = {}, T = prepare(st), first = cp || 1, fi = seq(st).indexOf(st);
   skin(T[first].th); bgSet(T[first].th); setCount('');
-  $('#stage').innerHTML = st.bonus ? `<small>${st.name}</small>` : `${st.id}.<small>${st.name}</small>`; $('#bar').style.left = 32 + $('#stage').offsetWidth + 'px'; $('#stage').className = demo || cp ? 'on' : ''; // 안내가 사라진 뒤 위쪽에 남는다
+  $('#stage').innerHTML = st.bonus && !st.long ? `<small>${st.name}</small>` : `${nm(st).split(' ').pop()}.<small>${st.name}</small>`; $('#bar').style.left = 32 + $('#stage').offsetWidth + 'px'; $('#stage').className = demo || cp ? 'on' : ''; // 안내가 사라진 뒤 위쪽에 남는다
   if (demo || cp) $('#card').className = 'off'; else banner(st, opens(st));
   $('#demo').hidden = !demo;
   $('#bar').innerHTML = '<i></i>' + st.checkpoints.map(c => `<u class="${c <= cp ? 'on' : ''}" style="left:${c / (T.length - 1) * 100}%"></u>`).join('');
@@ -250,19 +251,19 @@ function clear() {
   const r = run, n = r.n, acc = accuracy(n), st = r.st, b = save.best[st.id] || {}, full = r.first === 1;
   r.state = 'clear'; r.clearAt = performance.now(); r.camFrom = null; punch = 1; flash = calm ? 0 : .6; $('#bar i').style.transform = 'none';
   if (r.auto) { setTimeout(() => { if (run === r) panel(`<h3>이제 직접 해볼까요?</h3><p>화면을 탭하면 ${r.cp0 ? '체크포인트에서' : '처음부터'} 시작합니다</p><div class="row"><button class="sub" data-a="demo">한 번 더 보기</button></div>`, 'tap'); }, 700); return; }
-  const nx = seq(st)[seq(st).indexOf(st) + 1], last = !nx, songEnd = !st.bonus && nx?.track !== st.track;
+  const nx = seq(st)[seq(st).indexOf(st) + 1], last = !nx, songEnd = (!st.bonus || st.long) && nx?.track !== st.track;
   save.best[st.id] = { pr: 100, acc: full ? Math.max(b.acc || 0, acc) : b.acc || 0 }; save.cleared[st.id] = 1; fails[st.id] = 0; store();
   const a = r.T[r.idx]; for (let i = 0; i < 70; i++) burst(a.x, a.y, i % 3 ? (i % 2 ? FIRE : ICE) : '#ffd27a', 12);
   for (let k = 0; k < 3; k++) rings.push({ x: a.x, y: a.y, c: '#fff', t: r.clearAt + k * 130, r: 2.5 + k * 1.5, d: 800 });
   const ok = n.perfect, near = n.early2 + n.late2, far = n.early + n.late, bad = n.over + n.miss;
   if (r.cont !== null) keep(st.id, { acc: +acc.toFixed(2), ms: +(r.sum / r.hits * 1000).toFixed(1), cont: r.cont });
   r.result = quick => { // 곡 전체를 완주하면 랭킹이 바로 나오고, 나머지는 버튼으로 들어간다
-    const song = whole(st), title = last && !st.bonus ? '모든 스테이지를 깼어요' : full && acc === 100 ? '한 박도 흔들리지 않았어요' : st.bonus ? '잘 들었어요' : songEnd || song ? '한 곡을 다 돌았어요' : '완주했어요';
+    const song = whole(st), title = last && !st.bonus ? '모든 스테이지를 깼어요' : full && acc === 100 ? '한 박도 흔들리지 않았어요' : st.bonus && !st.long ? '잘 들었어요' : songEnd || song ? '한 곡을 다 돌았어요' : '완주했어요';
     const seg = [[ok, '#8ff0ad', '완벽'], [near, '#ffe27a', '살짝 어긋남'], [far, '#ff9d5c', '어긋남'], [bad, '#ff5d5d', '실수']];
     panel(`<h3>${title}</h3><div class="big ${song ? 'mid' : ''}"><span id="acc">0.0</span><small>%</small></div>
       <div class="meter">${seg.filter(s => s[0]).map(s => `<i style="flex:${s[0]};background:${s[1]}"></i>`).join('')}</div>
       <div class="keys">${seg.map(s => `<span><i style="background:${s[1]}"></i>${s[2]}<b>${s[0]}</b></span>`).join('')}</div>${song && RANK ? '<div id="rk"></div>' : ''}
-      <button class="go" data-a="next">${last ? (st.bonus ? '원래 스테이지로' : '처음으로') : songEnd ? '다음 곡' : '다음'}</button>
+      <button class="go" data-a="next">${last ? (st.bonus ? '원래 스테이지로' : '처음으로') : songEnd ? (st.bonus ? '다음 보너스' : '다음 곡') : '다음'}</button>
       <div class="row">${song || !RANK ? '' : '<button class="sub" data-a="rank">랭킹</button>'}<button class="sub" data-a="restart">다시 하기</button>${st.bonus && !last ? '<button class="sub" data-a="home">원래 스테이지로</button>' : ''}</div>`, song ? 'full' : 'tap'); r.shown = performance.now();
     if (song && RANK) board($('#rk'), st, 5);
     const t0 = performance.now(), el = $('#acc'); (function up() { const q = calm || quick ? 1 : ease((performance.now() - t0) / 900); if (!el.isConnected) return; el.textContent = (acc * q).toFixed(1); if (q < 1) requestAnimationFrame(up); })();
@@ -475,15 +476,19 @@ function panel(html, cls) { const p = $('#panel'); p.hidden = !html; p.className
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.5.7-4 3.8 1 5.5-4.9-2.7L7.1 19l1-5.5-4-3.8L9.6 9z"/></svg>';
 $('#star').innerHTML = `<i>${STAR}</i>`;
 function bonusMenu() {
-  panel(`<h3>보너스</h3><p>말소리에 맞춰 탭하세요</p><div class="bonus">${BONUS.map((f, k) => { const b = save.best[f.id] || {}, done = save.cleared[f.id];
+  const ids = [...new Set(BONUS.filter(f => f.long).map(f => f.track))];
+  panel(`<h3>보너스</h3>${ids.map(id => { const far = BONUS.find(f => f.track === id && !save.cleared[f.id]); // 구간은 메인처럼 순서대로 열린다
+    return `<div class="trk big2"><img src="${TRACKS[id].cover}" alt=""><b>${TRACKS[id].title}</b></div><div class="chips">${BONUS.map((f, k) => f.track !== id ? '' :
+      `<button data-b="${k}" ${save.cleared[f.id] || f === far ? '' : 'disabled'} class="${f === far ? 'cur' : ''}" aria-label="${nm(f)}. ${f.name}">${nm(f).split(' ')[1]}</button>`).join('')}</div>`; }).join('')}
+    <div class="bonus">${BONUS.map((f, k) => { if (f.long) return ''; const b = save.best[f.id] || {}, done = save.cleared[f.id];
     return `<button data-b="${k}" class="${done ? 'done' : ''}">${STAR}<b>${f.name}</b><small>${done ? `${(b.acc || 0).toFixed(1)}%` : b.pr ? `${b.pr}%까지` : '도전 전'}</small></button>`; }).join('')}</div><button class="sub" data-a="close">닫기</button>`, 'full');
 }
 
 /* ---------- 랭킹 ---------- */
 // 랭킹 서버 주소. 정적 호스팅에서 주소가 없으면 랭킹을 숨긴다
 const RANK = window.RANK_API || (/\.(github\.io|pages\.dev)$/.test(location.hostname) ? '' : '/api/rank');
-const lastBar = {}; for (const f of FLOW) lastBar[f.track] = Math.max(lastBar[f.track] || 0, f.bars[1]);
-const whole = st => !st.bonus && st.bars[0] === 0 && st.bars[1] === lastBar[st.track]; // 곡을 처음부터 끝까지 치는 스테이지
+const lastBar = {}; for (const f of [...FLOW, ...BONUS]) lastBar[f.track] = Math.max(lastBar[f.track] || 0, f.bars[1]);
+const whole = st => (!st.bonus || st.long) && st.bars[0] === 0 && st.bars[1] === lastBar[st.track]; // 곡을 처음부터 끝까지 치는 스테이지
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const beats = (a, b) => (a.cont > 0) - (b.cont > 0) || b.acc - a.acc || a.ms - b.ms; // server.py의 key()와 같은 순서
 function keep(id, rec) { if (!save.mine[id] || beats(rec, save.mine[id]) < 0) { save.mine[id] = rec; store(); } if (save.nick && RANK) rankApi().catch(() => {}); }
@@ -516,7 +521,7 @@ async function board(el, st, size) { // 닉네임이 없으면 먼저 묻고, �
   el.innerHTML = (d.mine ? `<div class="rkh"><b>${d.mine.rank}위</b><span>${d.total}명 중</span></div>` : '') + (d.total ? `<ol class="rk">${top.map(row).join('')}${d.mine && d.mine.rank > size ? row(d.mine) : ''}</ol>` : '<p class="wait">아직 기록이 없어요</p>');
 }
 function rankPanel() {
-  const st = run.st; panel(`<h3>${st.bonus ? st.name : `${st.id}. ${st.name}`} 랭킹</h3><div id="rk" class="tall"></div><button class="sub" data-a="result">닫기</button>`, 'full'); board($('#rk'), st, 10);
+  const st = run.st; panel(`<h3>${st.bonus && !st.long ? st.name : `${nm(st)}. ${st.name}`} 랭킹</h3><div id="rk" class="tall"></div><button class="sub" data-a="result">닫기</button>`, 'full'); board($('#rk'), st, 10);
 }
 function nickPanel() {
   panel('<h3>닉네임</h3><div id="rk" class="tall"></div><button class="sub" data-a="settings">닫기</button>', 'full'); askNick($('#rk'), '저장', () => { rankApi().catch(() => {}); settings(); });
