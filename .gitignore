@@ -1,0 +1,12 @@
+# 게임에 필요한 파일만 올린다. 원본 영상, 랭킹 기록, 제작 도구는 올리지 않는다
+*
+!.gitignore
+!.nojekyll
+!index.html
+!game.js
+!style.css
+!og.png
+!icon.png
+!data/
+!data/*.js
+!data/*.jpg
