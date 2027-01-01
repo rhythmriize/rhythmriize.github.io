@@ -23,14 +23,16 @@ html.xios{--t:0px;--b:0px}
 .go:active{transform:translateY(5px);box-shadow:0 2px 0 var(--side)}
 .sub:active{transform:translateY(4px);box-shadow:0 1px 0 #131117}
 
-/* 보너스: 반짝이는 별 */
-#top{position:absolute;top:calc(var(--t) + 9px);right:8px;display:none}
-.ready #top{display:flex;animation:fade .5s both}
+/* 오른쪽 위의 보너스와 설정. 플레이 중에만 숨는다 */
+#top{position:fixed;top:calc(var(--t) + 10px);right:14px;display:flex;gap:8px}
+.play #top{display:none}html:not(.play) #pause,html:not(.play) #bar,html:not(.play) #stage small:not(.solo){display:none}
+.pill{display:flex;align-items:center;gap:6px;height:42px;padding:0 14px 0 11px;border-radius:11px;background:var(--card);box-shadow:0 4px 0 #131117;font-size:16px;font-weight:800;letter-spacing:-.03em;transition:transform .07s,box-shadow .07s}
+.pill:active{transform:translateY(3px);box-shadow:0 1px 0 #131117}
 #star{position:relative;color:var(--gold)}
-#star i{display:block;width:27px;height:27px;animation:twinkle 2.2s ease-in-out infinite}
+#star i{display:block;width:21px;height:21px;animation:twinkle 2.2s ease-in-out infinite}
 #star svg{display:block;width:100%;height:100%}
 #star::before,#star::after{content:"";position:absolute;width:13px;height:13px;background:#fff6dc;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:spark 2.2s ease-in-out infinite}
-#star::before{right:3px;top:5px}#star::after{left:3px;bottom:7px;width:10px;height:10px;animation-delay:-1.1s}
+#star::before{left:25px;top:4px;width:10px;height:10px}#star::after{left:6px;bottom:6px;width:8px;height:8px;animation-delay:-1.1s}
 @keyframes twinkle{0%,100%{transform:scale(.92) rotate(-6deg);filter:drop-shadow(0 0 2px rgba(255,210,122,.3))}50%{transform:scale(1.1) rotate(6deg);filter:drop-shadow(0 0 9px rgba(255,210,122,.95))}}
 @keyframes spark{0%,55%,100%{transform:scale(0) rotate(0)}75%{transform:scale(1) rotate(45deg)}}
 .bonus{display:grid;grid-template-columns:repeat(3,1fr);gap:17px 12px;margin:4px 0 26px}
@@ -51,7 +53,8 @@ html.xios{--t:0px;--b:0px}
 
 /* 플레이 */
 #hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
-.ready #stage,.ready #bar,.ready #pause{display:none}
+.ready #stage{display:none}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.hd span{font-size:15px;font-weight:700;color:var(--dim)}
 #tip{display:none;position:absolute;left:24px;right:24px;bottom:calc(var(--b) + 13vh);text-align:center;font-size:19px;font-weight:700;letter-spacing:-.02em;text-shadow:0 1px 12px #0b0d14}
 .ready #tip{display:block}.ready #tip{animation:breathe 2s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.45}}
@@ -87,7 +90,7 @@ html.xios{--t:0px;--b:0px}
 #panel.tap{pointer-events:none}#panel.tap button{pointer-events:auto}
 #panel.full{background:rgba(9,8,12,.9)}
 @keyframes fade{from{opacity:0}}
-.box{overscroll-behavior:contain;width:100%;max-width:460px;max-height:100%;overflow-y:auto;padding:24px 26px calc(var(--b) + 34px);animation:rise .45s var(--out) both}
+.box{overscroll-behavior:contain;width:100%;max-width:460px;max-height:calc(100% - var(--t) - 64px);overflow-y:auto;padding:24px 26px calc(var(--b) + 34px);animation:rise .45s var(--out) both}
 .box h3{font-size:32px;font-weight:900;letter-spacing:-.05em;line-height:1.15}
 .box .big{font-size:88px;font-weight:900;letter-spacing:-.065em;line-height:1;font-variant-numeric:tabular-nums;margin:4px 0 2px -3px}
 .box .big small{font-size:.48em;letter-spacing:0;margin-left:3px}

@@ -14,7 +14,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = q => 1 - 
 
 /* ---------- 저장 ---------- */
 // cleared = 깬 스테이지. 다음 스테이지는 항상 순서상 아직 깨지 않은 첫 번째라서, 곡을 더 넣어도 이어진다
-let save = { v: 3, cleared: {}, best: {}, set: { click: 1 }, nick: '', pid: '', mine: {} }; // mine = 랭킹에 올릴 내 최고 기록
+let save = { v: 3, cleared: {}, best: {}, set: { click: 1 }, nick: '', pid: '', mine: {}, at: '' }; // mine = 랭킹에 올릴 내 최고 기록
 const preview = new URLSearchParams(location.search).get('go'); // ?go=10 : 10번 스테이지부터 미리 보기(저장하지 않음)
 try {
   const s = JSON.parse(localStorage.getItem('orbit3') || 'null'), o = s || JSON.parse(localStorage.getItem('orbit2') || '{}');
@@ -23,12 +23,14 @@ try {
     for (const f of [...FLOW, ...BONUS]) { const old = s.v === 3 ? f.id : was[f.id] || f.id; if (s.cleared?.[old]) save.cleared[f.id] = 1; if (s.best?.[f.id] && (s.v === 3 || /^1-[1-5]$/.test(f.id))) save.best[f.id] = s.best[f.id]; }
   }
   else for (let i = 1; i <= (o.done | 0); i++) if (i !== 6) save.cleared['1-' + (i > 6 ? i - 1 : i)] = 1;       // 예전 진행 이어받기
-  if (s) { save.nick = s.nick || ''; save.pid = s.pid || ''; save.mine = s.mine || {}; }
+  if (s) { save.nick = s.nick || ''; save.pid = s.pid || ''; save.mine = s.mine || {}; save.at = s.at || ''; }
   if (o.set && 'click' in o.set) save.set.click = o.set.click; // 예전에 저장된 싱크 값은 화면과 판정을 밀어서 쓰지 않는다
 } catch {}
 if (preview) { save.cleared = {}; for (const f of FLOW) { if (f.id === preview || f.n === +preview) break; save.cleared[f.id] = 1; } }
 const store = () => { if (!preview) try { localStorage.setItem('orbit3', JSON.stringify(save)); } catch {} };
 const nextIdx = () => { const i = FLOW.findIndex(f => !save.cleared[f.id]); return i < 0 ? FLOW.length : i; };
+// 지금 있는 단계: 아직 못 깬 첫 스테이지. 다 깬 뒤에는 마지막으로 하던 스테이지(save.at)
+const cur = () => FLOW[nextIdx()] || FLOW.find(f => f.id === save.at) || FLOW[FLOW.length - 1];
 const fails = {}; // 이번에 켠 동안 스테이지별 실패 횟수
 const set = save.set;
 
@@ -143,7 +145,7 @@ function banner(st, opening) {
 }
 const opens = st => (!st.bonus || st.long) && seq(st)[seq(st).indexOf(st) - 1]?.track !== st.track;
 // 탭을 기다리는 화면. 메인 화면 없이, 할 차례인 스테이지가 바로 놓여 있다
-function ready(st = FLOW[nextIdx()] || FLOW[0]) {
+function ready(st = cur()) {
   start.token = null; stopRun(); if (ctx?.state === 'suspended') ctx.resume(); paused = false; panel(null);
   const T = prepare(st); T.forEach(a => { a.hit = 0; }); skin(T[1].th); bgSet(T[1].th); setCount(''); $('#hud').className = 'ready'; $('#demo').hidden = true; banner(st, opens(st)); root.classList.add('free');
   $('#tip').innerHTML = `${nextIdx() ? '' : '소리를 켜고 '}화면을 탭하면 시작합니다${root.classList.contains('xios') && !ctx ? '<small>게시글이 보이면 위로 쓸어 올려 접어 주세요</small>' : ''}`;
@@ -154,9 +156,10 @@ let legs = null; // 마지막 체크포인트까지의 점수. 거기서 이어 
 async function start(st, cp = 0, demo = false) {
   panel(null); $('#hud').className = ''; root.classList.remove('free');
   stopRun();
+  if (!demo && !st.bonus && save.at !== st.id) { save.at = st.id; store(); }
   const token = start.token = {}, T = prepare(st), first = cp || 1, fi = seq(st).indexOf(st);
   skin(T[first].th); bgSet(T[first].th); setCount('');
-  $('#stage').innerHTML = st.bonus && !st.long ? `<small>${st.name}</small>` : `${nm(st).split(' ').pop()}.<small>${st.name}</small>`; $('#bar').style.left = 32 + $('#stage').offsetWidth + 'px'; $('#stage').className = demo || cp ? 'on' : ''; // 안내가 사라진 뒤 위쪽에 남는다
+  $('#stage').innerHTML = st.bonus && !st.long ? `<small class="solo">${st.name}</small>` : `${nm(st).split(' ').pop()}.<small>${st.name}</small>`; $('#bar').style.left = 32 + $('#stage').offsetWidth + 'px'; $('#stage').className = demo || cp ? 'on' : ''; // 안내가 사라진 뒤 위쪽에 남는다
   if (demo || cp) $('#card').className = 'off'; else banner(st, opens(st));
   $('#demo').hidden = !demo;
   $('#bar').innerHTML = '<i></i>' + st.checkpoints.map(c => `<u class="${c <= cp ? 'on' : ''}" style="left:${c / (T.length - 1) * 100}%"></u>`).join('');
@@ -243,16 +246,17 @@ function die(why) {
   const pr = progress(), b = save.best[r.st.id] || {}, rec = pr > (b.pr || 0); const f = fails[r.st.id] = (fails[r.st.id] || 0) + 1;
   if (rec) { save.best[r.st.id] = { ...b, pr }; store(); }
   setCount(''); $('#card').className = 'off';
-  setTimeout(() => { if (run !== r) return;
+  r.result = () => {
     panel(`<h3>${why}</h3><div class="big">${pr}<small>%</small></div><p>${rec && b.pr ? '지금까지 가장 멀리 왔어요. ' : ''}화면을 탭하면 ${r.cp ? '체크포인트에서' : '바로'} 다시 시작합니다</p>
-      ${f >= 3 ? '<button class="go" data-a="demo">시범 보기</button>' : ''}<div class="row">${r.cp ? '<button class="sub" data-a="restart">처음부터</button>' : ''}${r.st === FLOW[nextIdx()] ? '' : '<button class="sub" data-a="home">원래 스테이지로</button>'}</div>`, 'tap'); }, 420);
+      ${f >= 3 ? '<button class="go" data-a="demo">시범 보기</button>' : ''}<div class="row">${r.cp ? '<button class="sub" data-a="restart">처음부터</button>' : ''}${r.st === cur() ? '' : '<button class="sub" data-a="home">원래 스테이지로</button>'}</div>`, 'tap'); };
+  setTimeout(() => { if (run === r && $('#panel').hidden) r.result(); }, 420);
 }
 function clear() {
   const r = run, n = r.n, acc = accuracy(n), st = r.st, b = save.best[st.id] || {}, full = r.first === 1;
   r.state = 'clear'; r.clearAt = performance.now(); r.camFrom = null; punch = 1; flash = calm ? 0 : .6; $('#bar i').style.transform = 'none';
-  if (r.auto) { setTimeout(() => { if (run === r) panel(`<h3>이제 직접 해볼까요?</h3><p>화면을 탭하면 ${r.cp0 ? '체크포인트에서' : '처음부터'} 시작합니다</p><div class="row"><button class="sub" data-a="demo">한 번 더 보기</button></div>`, 'tap'); }, 700); return; }
+  if (r.auto) { r.result = () => panel(`<h3>이제 직접 해볼까요?</h3><p>화면을 탭하면 ${r.cp0 ? '체크포인트에서' : '처음부터'} 시작합니다</p><div class="row"><button class="sub" data-a="demo">한 번 더 보기</button></div>`, 'tap'); setTimeout(() => { if (run === r && $('#panel').hidden) r.result(); }, 700); return; }
   const nx = seq(st)[seq(st).indexOf(st) + 1], last = !nx, songEnd = (!st.bonus || st.long) && nx?.track !== st.track;
-  save.best[st.id] = { pr: 100, acc: full ? Math.max(b.acc || 0, acc) : b.acc || 0 }; save.cleared[st.id] = 1; fails[st.id] = 0; store();
+  save.best[st.id] = { pr: 100, acc: full ? Math.max(b.acc || 0, acc) : b.acc || 0 }; save.cleared[st.id] = 1; fails[st.id] = 0; if (!st.bonus && nx) save.at = nx.id; store();
   const a = r.T[r.idx]; for (let i = 0; i < 70; i++) burst(a.x, a.y, i % 3 ? (i % 2 ? FIRE : ICE) : '#ffd27a', 12);
   for (let k = 0; k < 3; k++) rings.push({ x: a.x, y: a.y, c: '#fff', t: r.clearAt + k * 130, r: 2.5 + k * 1.5, d: 800 });
   const ok = n.perfect, near = n.early2 + n.late2, far = n.early + n.late, bad = n.over + n.miss;
@@ -268,7 +272,7 @@ function clear() {
     if (song && RANK) board($('#rk'), st, 5);
     const t0 = performance.now(), el = $('#acc'); (function up() { const q = calm || quick ? 1 : ease((performance.now() - t0) / 900); if (!el.isConnected) return; el.textContent = (acc * q).toFixed(1); if (q < 1) requestAnimationFrame(up); })();
   };
-  setTimeout(() => { if (run === r) r.result(); }, 2000);
+  setTimeout(() => { if (run === r && $('#panel').hidden) r.result(); }, 2000);
 }
 function update(ms) {
   if (!run || paused || run.state !== 'play') return; syncClock();
@@ -463,7 +467,7 @@ function frame(now) {
   const raw = now - last, dt = clamp(raw / 1000, 0, .05), rdt = clamp(raw / 1000, 0, .3); last = now; // rdt: 프레임이 떨어져도 실제 시간만큼
   if (raw > 24 && raw < 200) slow++; else slow = Math.max(0, slow - .5);      // 느린 기기에서는 해상도를 낮춘다
   if (slow > 50 && dpr > 1) { dpr = Math.max(1, dpr - .5); slow = 0; resize(); }
-  const ms = performance.now(); update(ms);
+  const ms = performance.now(); update(ms); root.classList.toggle('play', run?.state === 'play' && !paused);
   if (run) drawRun(ms, dt, ms, rdt); else { g.fillStyle = THEMES[theme][1]; g.fillRect(0, 0, W, H); }
   if (flash > .01) { g.globalAlpha = flash; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (hurt > .01) { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.hypot(W, H) * .55); v.addColorStop(0, 'rgba(255,40,40,0)'); v.addColorStop(1, `rgba(255,40,40,${hurt * .6})`); g.fillStyle = v; g.fillRect(0, 0, W, H); }
@@ -474,7 +478,7 @@ function frame(now) {
 /* ---------- 화면 ---------- */
 function panel(html, cls) { const p = $('#panel'); p.hidden = !html; p.className = cls || ''; if (html) { const b = p.firstElementChild; b.innerHTML = html; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } }
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.5.7-4 3.8 1 5.5-4.9-2.7L7.1 19l1-5.5-4-3.8L9.6 9z"/></svg>';
-$('#star').innerHTML = `<i>${STAR}</i>`;
+$('#star i').innerHTML = STAR;
 function bonusMenu() {
   const ids = [...new Set(BONUS.filter(f => f.long).map(f => f.track))];
   panel(`<h3>보너스</h3>${ids.map(id => { const far = BONUS.find(f => f.track === id && !save.cleared[f.id]); // 구간은 메인처럼 순서대로 열린다
@@ -528,7 +532,7 @@ function nickPanel() {
 }
 
 function settings() {
-  panel(`<h3>설정</h3><div style="margin:10px 0 22px"><button class="opt" data-o="click" role="switch" aria-checked="${!!set.click}"><span>타격음<small>쳐야 할 순간마다 짧은 소리를 냅니다</small></span><span class="sw ${set.click ? 'on' : ''}"></span></button>
+  panel(`<div class="hd"><h3>설정</h3><span>@fitohec</span></div><div style="margin:10px 0 22px"><button class="opt" data-o="click" role="switch" aria-checked="${!!set.click}"><span>타격음<small>쳐야 할 순간마다 짧은 소리를 냅니다</small></span><span class="sw ${set.click ? 'on' : ''}"></span></button>
     ${RANK ? `<button class="opt" data-a="nick"><span>닉네임<small>랭킹에 보이는 이름입니다</small></span><em>${esc(save.nick) || '정하기'}</em></button>` : ''}
     <button class="opt" data-a="list"><span>지난 스테이지<small>깬 스테이지를 골라 다시 합니다</small></span><em>고르기</em></button>
     ${Object.keys(save.best).length ? '<button class="opt" data-a="reset"><span>진행 초기화<small>1-1부터 다시 시작합니다. 보너스 기록도 지워집니다</small></span><em id="rs">초기화</em></button>' : ''}</div><button class="go" data-a="close">닫기</button>`, 'full');
@@ -561,8 +565,8 @@ document.addEventListener('click', e => {
   else if (b.dataset.b) { panel(null); go(BONUS[b.dataset.b]); }
   else if (b.dataset.s) { panel(null); go(FLOW[b.dataset.s]); }
   else if (o) { set[o] = set[o] ? 0 : 1; store(); b.querySelector('.sw').classList.toggle('on'); b.setAttribute('aria-checked', !!set[o]); }
-  else if (a === 'reset') { const r = $('#rs'); if (r.dataset.sure) { save.cleared = {}; save.best = {}; store(); ready(); } else { r.dataset.sure = 1; r.textContent = '한 번 더 누르면 초기화'; } }
-  else if (a === 'close') { if (run && paused) pausePanel(); else panel(null); }
+  else if (a === 'reset') { const r = $('#rs'); if (r.dataset.sure) { save.cleared = {}; save.best = {}; save.at = ''; store(); ready(); } else { r.dataset.sure = 1; r.textContent = '한 번 더 누르면 초기화'; } }
+  else if (a === 'close') { if (run && paused) pausePanel(); else if (run?.result) run.result(true); else panel(null); }
   else if (a === 'list') stageList();
   else if (a === 'nick') nickPanel();
   else if (a === 'rank') rankPanel();
@@ -577,7 +581,7 @@ const stamp = e => { const n = performance.now(); return e.timeStamp > n - 200 &
 function press(e) {
   if (wipe) return; if (!run) return;
   if (run.state === 'clear') { if (!$('#panel').hidden && !$('#panel').classList.contains('tap')) return; if (run.auto ? performance.now() - run.clearAt > 700 : performance.now() - run.shown > 500) run.auto ? start(run.st, run.cp0) : next(); }
-  else if (run.state === 'dead') { if (performance.now() - run.deadAt > 700) start(run.st, run.cp); } else tap(stamp(e));
+  else if (run.state === 'dead') { if (!$('#panel').hidden && !$('#panel').classList.contains('tap')) return; if (performance.now() - run.deadAt > 700) start(run.st, run.cp); } else tap(stamp(e));
 }
 function wake() { // 기다리는 화면에서 시작. 손을 뗄 때 불러야 iOS에서 소리가 열린다
   if (wipe || !$('#panel').hidden) return; if (run?.state === 'ready') start(run.st);
