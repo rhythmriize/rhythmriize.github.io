@@ -405,10 +405,11 @@ function drawRun(now, dt, ms, rdt = dt) {
   hush += ((quiet ? 1 : 0) - hush) * Math.min(1, dt * (quiet ? 14 : 9));
   if (won) { // 지나온 길 전체를 보여준다
     const q = calm ? 1 : clamp((now - run.clearAt - 250) / 1500), e = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2, [x0, y0, x1, y1] = T.box;
-    run.camFrom ||= { x: cam.x, y: cam.y, u: U };
-    const land = W > H, fit = Math.min(U0, (land ? W * .46 : W * .84) / (x1 - x0 + 1), (land ? H * .7 : H * .34) / (y1 - y0 + 1));
+    run.camFrom ||= { x: cam.x, y: cam.y, u: U, top: $('#top').getBoundingClientRect().bottom + 16 }; // 오른쪽 위 버튼에 가리지 않게 그 아래에 그린다
+    const top = run.camFrom.top, low = Math.max(H * .42, top + 90);
+    const land = W > H, fit = Math.min(U0, (land ? W * .46 : W * .84) / (x1 - x0 + 1), (land ? H * .7 : low - top) / (y1 - y0 + 1));
     U = run.camFrom.u * Math.pow(fit / run.camFrom.u, e);
-    cam.x = lerp(run.camFrom.x, (x0 + x1) / 2 + (land ? W * .24 / fit : 0), e); cam.y = lerp(run.camFrom.y, (y0 + y1) / 2 + (land ? 0 : H * .25 / fit), e);
+    cam.x = lerp(run.camFrom.x, (x0 + x1) / 2 + (land ? W * .24 / fit : 0), e); cam.y = lerp(run.camFrom.y, (y0 + y1) / 2 + (land ? 0 : (H / 2 - (top + low) / 2) / fit), e);
   } else {
     // 카메라: 앞으로 1.5초 동안 지나갈 길의 평균 위치를 비춘다
     U = U0 * (1 + (calm ? 0 : punch * .1 + pulse * .022 - hush * .06));
