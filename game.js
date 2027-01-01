@@ -118,6 +118,7 @@ const heard = ms => ms / 1000 + clockOff - latency; // 지금 귀에 들리는 c
 /* ---------- 플레이 ---------- */
 let run = null, paused = false;
 const LOOSE = [.06, .1, .165], NORMAL = [.045, .08, .13]; // 완벽, 살짝, 인정(초). 1~3번 스테이지만 느슨하게, 나머지는 모두 보통
+const LOCK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-label="잠김"><path d="M6 10V8a6 6 0 0 1 12 0v2h1a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a1 1 0 0 1 1-1zm3 0h6V8a3 3 0 0 0-6 0z"/></svg>';
 const nm = st => st.label || st.id; // 화면에 보이는 번호. long = 메인처럼 구간을 나눠 완곡까지 가는 보너스
 const seq = st => st.bonus ? BONUS : FLOW;
 const sect = bar => { const s = song.sections.filter(s => s[0] <= bar + .01).pop(); return { th: s[1], pw: s[2] }; };
@@ -140,7 +141,7 @@ function skin(th) { const r = document.documentElement.style; r.setProperty('--t
 // 왼쪽 위의 안내. 새 곡이 시작될 때만 자켓이 함께 나온다
 function banner(st, opening) {
   const q = TRACKS[st.track], hint = st.bonus && !st.long ? '말소리에 맞춰 탭하세요' : st.hint, c = $('#card');
-  const html = (opening ? `<div class="album"><img src="${q.cover}" alt=""><strong>${q.title}</strong></div>` : '') + (st.bonus && !st.long ? '' : `<em${st.long ? ' class="s"' : ''}>${nm(st)}.</em>`) + `<b>${st.name}</b>${hint ? `<span>${hint}</span>` : ''}`;
+  const html = (opening ? `<div class="album"><img src="${q.cover}" alt=""><strong>${q.title}</strong></div>` : '') + (st.bonus && !st.long ? '' : `<em${st.long && !opening ? ' class="s"' : ''}>${opening ? nm(st).split(' ').pop() : nm(st)}.</em>`) + `<b>${st.name}</b>${hint ? `<span>${hint}</span>` : ''}`;
   if (c.dataset.id !== st.id || c.className) { c.innerHTML = html; c.dataset.id = st.id; c.className = ''; }
 }
 const opens = st => (!st.bonus || st.long) && seq(st)[seq(st).indexOf(st) - 1]?.track !== st.track;
@@ -483,7 +484,7 @@ function bonusMenu() {
   const ids = [...new Set(BONUS.filter(f => f.long).map(f => f.track))];
   panel(`<h3>보너스</h3>${ids.map(id => { const far = BONUS.find(f => f.track === id && !save.cleared[f.id]); // 구간은 메인처럼 순서대로 열린다
     return `<div class="trk big2"><img src="${TRACKS[id].cover}" alt=""><b>${TRACKS[id].title}</b></div><div class="chips">${BONUS.map((f, k) => f.track !== id ? '' :
-      `<button data-b="${k}" ${save.cleared[f.id] || f === far ? '' : 'disabled'} class="${f === far ? 'cur' : ''}" aria-label="${nm(f)}. ${f.name}">${nm(f).split(' ')[1]}</button>`).join('')}</div>`; }).join('')}
+      `<button data-b="${k}" ${save.cleared[f.id] || f === far ? '' : 'disabled'} class="${f === far ? 'cur' : ''}" aria-label="${nm(f)}. ${f.name}">${nm(f).split(' ').pop()}${save.cleared[f.id] || f === far ? '' : LOCK}</button>`).join('')}</div>`; }).join('')}
     <div class="bonus">${BONUS.map((f, k) => { if (f.long) return ''; const b = save.best[f.id] || {}, done = save.cleared[f.id];
     return `<button data-b="${k}" class="${done ? 'done' : ''}">${STAR}<b>${f.name}</b><small>${done ? `${(b.acc || 0).toFixed(1)}%` : b.pr ? `${b.pr}%까지` : '도전 전'}</small></button>`; }).join('')}</div><button class="sub" data-a="close">닫기</button>`, 'full');
 }
@@ -540,7 +541,7 @@ function settings() {
 function stageList() {
   const far = nextIdx(), ids = [...new Set(FLOW.map(f => f.track))];
   panel(`<h3>지난 스테이지</h3>${ids.map(id => `<div class="trk"><img src="${TRACKS[id].cover}" alt=""><b>${TRACKS[id].title}</b></div><div class="chips">${FLOW.map((f, k) => f.track !== id ? '' :
-    `<button data-s="${k}" ${save.cleared[f.id] || k === far ? '' : 'disabled'} class="${k === far ? 'cur' : ''}" aria-label="${f.id}. ${f.name}">${f.id}</button>`).join('')}</div>`).join('')}<button class="sub" data-a="settings">닫기</button>`, 'full');
+    `<button data-s="${k}" ${save.cleared[f.id] || k === far ? '' : 'disabled'} class="${k === far ? 'cur' : ''}" aria-label="${f.id}. ${f.name}">${f.id}${save.cleared[f.id] || k === far ? '' : LOCK}</button>`).join('')}</div>`).join('')}<button class="sub" data-a="settings">닫기</button>`, 'full');
 }
 function pause() {
   if (!run || run.state !== 'play' || paused) return; paused = true; ctx.suspend(); setCount(''); pausePanel();

@@ -48,6 +48,7 @@ html.xios{--t:0px;--b:0px}
 .chips button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--side)}.chips .cur{background:#fff}
 .trk.big2{gap:14px;margin:16px 0 14px;font-size:22px}.trk.big2 img{width:64px;height:64px;border-radius:9px}.chips+.bonus{margin-top:34px}
 #card em.s{font-size:38px;margin-bottom:6px}
+.chips button{white-space:nowrap}.chips svg{width:12px;height:12px;margin-left:3px;vertical-align:-1px}@media (max-width:350px){.chips button:disabled{font-size:15px;letter-spacing:-.03em}}
 .chips button:disabled{background:#26252d;color:#8d8896;box-shadow:0 5px 0 #15141a;cursor:default;transform:none}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 
